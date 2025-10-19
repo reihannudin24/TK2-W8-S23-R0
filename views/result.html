@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Hasil Prediksi</title>
+  <style>
+    :root{
+      --bg:#f8fafc;
+      --card:#ffffff;
+      --border:#e5e7eb;
+      --text:#111827;
+      --muted:#6b7280;
+      --accent:#111827;
+      --ring: rgba(59,130,246,.15);
+      --bar-bg:#e5e7eb;
+      --bar-fill:#111827;
+    }
+    @media (prefers-color-scheme: dark){
+      :root{
+        --bg:#050814; --card:#0b0f19; --border:#1f2937;
+        --text:#e5e7eb; --muted:#9ca3af; --bar-bg:#1f2937; --bar-fill:#e5e7eb;
+      }
+    }
+
+    /* page */
+    html,body{height:100%}
+    body{
+      margin:0;
+      font-family:system-ui,Segoe UI,Roboto,sans-serif;
+      background:var(--bg);
+      color:var(--text);
+      padding:24px;
+    }
+    .wrap{
+      max-width:920px;
+      margin:auto;
+    }
+
+    /* headings */
+    h2{margin:8px 0 6px;font-size:28px}
+    h3{margin:0 0 10px;font-size:20px}
+    .hint{color:var(--muted);font-size:14px}
+
+    /* cards / layout */
+    .row{
+      display:grid;
+      grid-template-columns: 180px 1fr;
+      gap:20px;
+      align-items:start;
+    }
+    @media (max-width:720px){
+      .row{grid-template-columns:1fr}
+    }
+    .box{
+      background:var(--card);
+      border:1px solid var(--border);
+      border-radius:16px;
+      padding:16px;
+      box-shadow:0 2px 4px rgba(0,0,0,.06), 0 8px 24px rgba(0,0,0,.08);
+    }
+    .thumb{
+      display:grid;
+      gap:12px;
+    }
+    .thumb img{
+      width:100%;
+      aspect-ratio:1/1;
+      object-fit:cover;
+      border-radius:12px;
+      background:#000; /* safety bg for small 28x28 render */
+    }
+
+    .best{
+      display:grid;
+      gap:8px;
+    }
+    .pill{
+      display:inline-block;
+      padding:6px 10px;
+      border-radius:999px;
+      background:rgba(17,24,39,.08);
+      color:var(--text);
+      font-weight:600;
+    }
+    @media (prefers-color-scheme: dark){
+      .pill{background:rgba(229,231,235,.08)}
+    }
+    .klist{margin:0 0 0 18px; padding:0}
+    .klist li{margin:4px 0}
+
+    /* table */
+    .table-wrap{overflow:auto;border-radius:12px;border:1px solid var(--border);background:var(--card)}
+    table{border-collapse:collapse;width:100%;min-width:560px}
+    thead th{
+      font-size:13px;color:var(--muted);
+      text-align:left;padding:12px 12px;border-bottom:1px solid var(--border);
+      background:linear-gradient(to bottom, rgba(0,0,0,.02), rgba(0,0,0,0));
+    }
+    tbody td{padding:10px 12px;border-bottom:1px solid var(--border)}
+    tbody tr:nth-child(even){background:rgba(0,0,0,.02)}
+    @media (prefers-color-scheme: dark){
+      tbody tr:nth-child(even){background:rgba(255,255,255,.02)}
+    }
+    tbody tr:hover{background:rgba(59,130,246,.06)}
+    tbody tr:first-child td{font-weight:600}
+
+    /* progress bar */
+    .bar{
+      height:10px;background:var(--bar-bg);
+      border-radius:999px;overflow:hidden;
+    }
+    .bar > div{
+      height:100%;
+      background:var(--bar-fill);
+      width:0;
+      transform-origin:left center;
+      transition:width .45s ease;
+    }
+
+    /* actions */
+    .actions{margin-top:16px}
+    a.btn{
+      display:inline-block;padding:10px 16px;border-radius:10px;
+      border:1px solid var(--accent);background:var(--accent);color:#fff;text-decoration:none
+    }
+    a.btn:hover{filter:brightness(.95)}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h2>Hasil Prediksi</h2>
+    <p class="hint">Gambar yang dipakai model (28×28, {{ 'dibalik' if invert else 'normal' }})</p>
+
+    <div class="row">
+      <!-- kiri: gambar -->
+      <div class="box thumb">
+        <img src="data:image/png;base64,{{ image_data }}" alt="Input"/>
+        {% if image_data_2 %}
+          <img src="data:image/png;base64,{{ image_data_2 }}" alt="Input 2"/>
+        {% endif %}
+      </div>
+
+      <!-- kanan: ringkasan -->
+      <div class="box best">
+        <div>
+          <span class="pill">Prediksi Terbaik</span>
+        </div>
+        <div style="font-size:18px"><b>{{ best_label }}</b></div>
+        <div class="hint">Confidence: {{ '%.2f'|format(best_score*100) }}%</div>
+
+        <div style="margin-top:6px">
+          <div class="hint" style="margin-bottom:6px">Top-3</div>
+          <ol class="klist">
+            {% for t in top3 %}
+              <li>{{ t.label }} — {{ '%.2f'|format(t.prob*100) }}%</li>
+            {% endfor %}
+          </ol>
+        </div>
+      </div>
+    </div>
+
+    <!-- tabel ranking -->
+    <div class="box" style="margin-top:22px">
+      <h3>Ranking Semua Kelas</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:56px">#</th>
+              <th>Kelas</th>
+              <th style="width:120px">Prob.</th>
+              <th style="width:50%">Bar</th>
+            </tr>
+          </thead>
+          <tbody>
+          {% for r in prob_rows %}
+            <tr>
+              <td>{{ loop.index }}</td>
+              <td>{{ r.label }}</td>
+              <td>{{ '%.2f'|format(r.prob*100) }}%</td>
+              <td>
+                <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ (r.prob*100)|round(2) }}">
+                  <div style="width: {{ r.prob*100 }}%"></div>
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="actions">
+      <a class="btn" href="/">← Coba lagi</a>
+    </div>
+  </div>
+
+  <!-- Animate bars on load (progressive enhancement) -->
+  <script>
+    // Optional: animate widths after paint (already set inline; this just retriggers nicely)
+    requestAnimationFrame(()=>{
+      document.querySelectorAll('.bar > div').forEach(el=>{
+        const w = el.style.width;
+        el.style.width = '0';
+        requestAnimationFrame(()=> el.style.width = w);
+      });
+    });
+  </script>
+</body>
+</html>
